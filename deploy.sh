@@ -23,5 +23,9 @@ done
 echo "==> docker compose build & up"
 docker compose up -d --build
 
+# 构建后清理孤儿构建缓存（保留当前镜像引用的热缓存），防止系统盘被累积层撑爆
+echo "==> 清理 docker 构建缓存"
+docker builder prune -f
+
 echo "==> 部署完成（分支 $BRANCH）。检查状态："
 docker compose ps

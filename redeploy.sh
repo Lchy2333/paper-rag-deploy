@@ -36,6 +36,10 @@ git pull --ff-only origin "$DEPLOY_BRANCH"
 echo "==> docker compose up -d --build"
 docker compose up -d --build
 
+# 构建后清理孤儿构建缓存（保留当前镜像引用的热缓存），防止系统盘被累积层撑爆
+echo "==> 清理 docker 构建缓存"
+docker builder prune -f
+
 # ---------- 3. 状态确认 ----------
 echo ""
 echo "==> 容器状态："
