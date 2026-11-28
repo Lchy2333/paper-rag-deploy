@@ -2,14 +2,14 @@
 # pull_all.sh —— 拉取 5 个仓库最新代码，并按需重新打包指定服务（发版）
 #
 # 前提：五个仓并列在同一父目录（deploy 仓与 agent/backend/fronted/mcp 同级）
-#   ~/
+#   ~/paper-rag/
 #   ├── paper-rag-agent
 #   ├── paper-rag-backend
 #   ├── paper-rag-fronted
 #   ├── paper-rag-mcp
 #   └── paper-rag-deploy   ← 本脚本所在目录
 #
-# 用法：cd ~/paper-rag-deploy && ./pull_all.sh
+# 用法：cd ~/paper-rag/paper-rag-deploy && ./pull_all.sh
 #   → 第 1 步：自动拉取 5 个仓（分支见 deploy.conf：业务仓 BRANCH / deploy 仓 main），并提示哪些有更新
 #   → 第 2 步：输入空格分隔的数字，选择要重建的服务（可多选）
 #       1 = agent      （paper-rag-agent）
@@ -28,6 +28,10 @@ BASE_DIR="$(dirname "$DEPLOY_DIR")"
 . "$DEPLOY_DIR/deploy.conf"
 BRANCH="${BRANCH:-dev}"
 DEPLOY_BRANCH="${DEPLOY_BRANCH:-main}"
+
+# 单个仓 pull 的超时（秒）与失败重试次数，可用环境变量或 deploy.conf 覆盖
+PULL_TIMEOUT="${PULL_TIMEOUT:-120}"
+PULL_RETRIES="${PULL_RETRIES:-1}"
 
 # 仓库名 -> 期望分支（业务仓走 BRANCH；deploy 仓走 DEPLOY_BRANCH）
 REPOS=(
@@ -76,7 +80,33 @@ for entry in "${REPOS[@]}"; do
 
   echo "==> [$repo] git pull --ff-only origin $branch"
   # 显式指定 origin/分支：不依赖本地的 tracking 配置
-  if git -C "$dir" pull --ff-only origin "$branch" >/dev/null 2>&1; then
+  # 注意：不要再把 git 输出重定向到 /dev/null，否则网络卡住时完全看不出卡在哪
+  pull_ok=0
+  pull_rc=0
+  attempt=0
+  while [ "$attempt" -le "$PULL_RETRIES" ]; do
+    [ "$attempt" -gt 0 ] && echo "   重试 $attempt/$PULL_RETRIES ..."
+    # GIT_TERMINAL_PROMPT=0：缺凭据时立即报错，不会停在用户名/密码输入
+    # lowSpeed*：连续 30 秒低于 1KB/s 就主动中断，避免"连上了但一直不动"
+    if GIT_TERMINAL_PROMPT=0 timeout --signal=INT --kill-after=10 "$PULL_TIMEOUT" \
+         git -C "$dir" \
+           -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 \
+           pull --ff-only --progress origin "$branch"; then
+      pull_ok=1
+      break
+    else
+      pull_rc=$?
+      if [ "$pull_rc" -eq 124 ]; then
+        echo "!! [$repo] pull 超时（${PULL_TIMEOUT}s 内未完成：GitHub 不通或被限速）"
+      else
+        echo "!! [$repo] pull 失败（exit=$pull_rc：网络 / 认证 / 上游分叉？）"
+      fi
+      attempt=$((attempt + 1))
+      [ "$attempt" -le "$PULL_RETRIES" ] && sleep 2
+    fi
+  done
+
+  if [ "$pull_ok" -eq 1 ]; then
     after="$(git -C "$dir" rev-parse HEAD 2>/dev/null)"
     if [ "$before" != "$after" ]; then
       CHANGED["$repo"]=1
@@ -87,7 +117,7 @@ for entry in "${REPOS[@]}"; do
     fi
     ok=$((ok + 1))
   else
-    echo "!! [$repo] pull 失败（网络 / 上游分叉？）"
+    echo "!! [$repo] 重试 ${PULL_RETRIES} 次后仍失败"
     git -C "$dir" status -sb | head -5
     fail=$((fail + 1))
   fi
