@@ -64,7 +64,7 @@ DEPLOY_BRANCH=main      # 编排仓（本仓）分支，一般不用改
 改代码推送业务仓后，服务器上一条命令完成发版：
 
 ```bash
-cd ~/paper-rag-deploy && ./redeploy.sh
+cd ~/paper-rag/paper-rag-deploy && ./redeploy.sh
 ```
 
 ### 只重建部分服务
@@ -82,7 +82,7 @@ cd ~/paper-rag-deploy && ./redeploy.sh
 # 2. 提交并推送（本仓改动统一走 main）
 git add deploy.conf && git commit -m "chore: 部署分支切到 main" && git push origin main
 # 3. 服务器同步 + 一键部署
-cd ~/paper-rag-deploy && git pull && ./redeploy.sh
+cd ~/paper-rag/paper-rag-deploy && git pull && ./redeploy.sh
 ```
 
 > ⚠️ **切分支前确认**：
@@ -167,7 +167,7 @@ RAG_API_KEY=<与 agent 一致的 key>
 服务器上 clone 后，从模板复制一份（已配好 SiliconFlow 云 API）：
 
 ```bash
-cp ~/paper-rag-backend/config/config.example.yaml ~/paper-rag-backend/config/config.yaml
+cp ~/paper-rag/paper-rag-backend/config/config.example.yaml ~/paper-rag/paper-rag-backend/config/config.yaml
 ```
 
 ## 常用命令
