@@ -44,8 +44,8 @@ services:
     restart: unless-stopped
     # 压测临时端口映射（L2/L3 直连用，2026-11 压测季结束关闭；复测前取消注释 + up -d rag）
     # ⚠️ 只许绑 127.0.0.1——RAG 盲信 X-User-ID 头，绑 0.0.0.0 = 公网冒充任意用户
-    # ports:
-    #   - "127.0.0.1:8080:8080"
+    ports:
+      - "127.0.0.1:8080:8080"
 
   agent:
     build: ../paper-rag-agent
